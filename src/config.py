@@ -19,7 +19,9 @@ SPY_DAILY_CSV     = UNDERLYING_DIR / "spy_daily.csv"
 SPY_DIVIDENDS_CSV = UNDERLYING_DIR / "spy_dividends.csv"
 TREASURY_CSV      = RATES_DIR / "treasury_yield_curve.csv"
 
-# --- Market conventions -----------------------------------------------
+# Base market conventions
 TICKER = "SPY"
 TRADING_DAYS_PER_YEAR  = 252
 CALENDAR_DAYS_PER_YEAR = 365.0
+
+
