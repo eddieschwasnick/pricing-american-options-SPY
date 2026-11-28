@@ -1,6 +1,13 @@
 # pricing-american-options-SPY
 CRR binomial pricer, Greeks and delta-hedging analysis for American options on SPY — FE 620 group project
 
+## Enviornment setup
+git clone https://github.com/eddieschwasnick/pricing-american-options-SPY.git
+cd pricing-american-options-SPY
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
 ## Repository structure
 
 ```
