@@ -3,6 +3,7 @@ Central config for FE 620 project
 
 All paths and shared default constants are defined here
 '''
+from datetime import date
 from pathlib import Path
 
 # Paths
@@ -30,11 +31,12 @@ for _d in (DATA_DIR, CHAINS_DIR, UNDERLYING_DIR, RATES_DIR,
     _d.mkdir(parents=True, exist_ok=True)
 
 # Tree defaults
-# DEFAULT_STEPS is set by notebook 02. Everyone use this number
+# Everyone use this number
 DEFAULT_STEPS = 500
 CONVERGENCE_STEPS = [10, 25, 50, 100, 200, 400, 800, 1600, 3200]
 
 # Dummy parameters for tests and validation
+# q > 0 so American call should be worth more, when q = 0 they should be equal
 TEST_PARAMS = {
     "S": 100.0,
     "K": 100.0,
@@ -46,14 +48,26 @@ TEST_PARAMS = {
 
 # Option universe filters
 # Shared so the pricing, calibration and hedging work all use the same set of contracts.
+## ADD LATER HOW MANY CONTRACTS ARE DROPPED
 MIN_MATURITY_DAYS = 30
 MAX_MATURITY_DAYS = 180
 MIN_OPEN_INTEREST = 50
+# Moneyness is defined as K / S  (strike divided by spot).
+#   K/S < 1  -> strike below spot  (ITM call, OTM put)
+#   K/S > 1  -> strike above spot  (OTM call, ITM put)
 MONEYNESS_RANGE   = (0.85, 1.15)
 
 # Snapshot naming
 CHAIN_FILENAME_FMT = "SPY_chain_{date}.csv"   # date formatted YYYY-MM-DD
 
 def chain_path(date_str: str) -> Path:
-    """Path to the option-chain snapshot for a given YYYY-MM-DD date."""
-    return CHAINS_DIR / CHAIN_FILENAME_FMT.format(date=date_str)
+    """Path to the option-chain snapshot for a given YYYY-MM-DD date.
+
+    Raises ValueError if date_str is not a valid date (e.g. "2026-11-7" or "2026-02-30").
+    """
+    try:
+        d = date.fromisoformat(date_str)
+    except ValueError as e:
+        raise ValueError(f"chain_path expects a YYYY-MM-DD date, got {date_str!r}") from e
+    # Build the name from the parsed date so the format is always YYYY-MM-DD
+    return CHAINS_DIR / CHAIN_FILENAME_FMT.format(date=d.isoformat())
