@@ -21,7 +21,7 @@ pricing-american-options-SPY/
 │   ├── snapshot_chain.py                  Cal     — daily post-close chain save
 │   ├── calibration.py                     Cal     — hist vol, rates, dividends
 │   ├── implied_vol.py                     Cal     — IV by inverting the tree
-│   └── hedging.py                         Eddie + Cal (Eddie primary)
+│   └── hedging.py                         Eddie + Cal
 │
 ├── tests/
 │   ├── test_binomial.py                   Eddie
