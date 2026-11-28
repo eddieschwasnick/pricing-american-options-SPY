@@ -24,4 +24,9 @@ TICKER = "SPY"
 TRADING_DAYS_PER_YEAR  = 252
 CALENDAR_DAYS_PER_YEAR = 365.0
 
+# Create directories on import (folder sanity check)
+for _d in (DATA_DIR, CHAINS_DIR, UNDERLYING_DIR, RATES_DIR,
+           RESULTS_DIR, FIGURES_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
 
