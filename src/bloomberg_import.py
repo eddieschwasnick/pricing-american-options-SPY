@@ -1,5 +1,5 @@
 """
-Convert the Bloomberg HP-export workbook into project CSVs (owner: Cal).
+Convert the Bloomberg HP-export workbook into project CSVs
 
 The workbook (pulled at the Hanlon Lab, Nov 30 2026) has one tab per option
 contract, each laid out by Bloomberg's HP export:
