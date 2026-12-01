@@ -1,5 +1,5 @@
 """
-Market-parameter calibration for the FE 620 project (owner: Cal).
+Market-parameter calibration
 
 Turns the raw files in data/ into the inputs the binomial pricer needs:
 
