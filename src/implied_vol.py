@@ -1,6 +1,6 @@
 """
 Implied volatility for American options by inverting the binomial tree
-(owner: Cal).
+
 
 SPY options are American, so the Black-Scholes formula is not the right
 model to invert. Instead we find sigma such that
