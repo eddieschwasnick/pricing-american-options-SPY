@@ -1,5 +1,5 @@
 """
-Daily post-close snapshot of the SPY option chain (owner: Cal).
+Daily post-close snapshot of the SPY option chain
 
 Yahoo Finance only shows today's option prices, so we save a copy every
 trading day. Over time this builds the history we need for the hedging
