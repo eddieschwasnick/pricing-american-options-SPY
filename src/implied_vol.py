@@ -15,10 +15,13 @@ Every function takes a `pricer` argument with the signature
 
     pricer(S, K, T, r, q, sigma, option_type, steps) -> price
 
-By default we use `crr_price` below, a compact CRR tree written so this
-module works on its own. Once Eddie's src/binomial.py is finished, pass
-his function instead (wrap it in a lambda if the argument names differ),
-so the whole project uses one tree.
+The default is the project's tree, `binomial.crr_option_pricer`, with
+`config.DEFAULT_STEPS` steps, so the whole project uses one tree.
+
+`crr_price` / `crr_price_delta` below are the original stand-in tree. They
+give the same prices as `crr_option_pricer` (checked to ~1e-12) and are
+kept only because the hedging code reads delta from `crr_price_delta`
+until `greeks.py` provides it.
 """
 from __future__ import annotations
 
@@ -26,11 +29,14 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from src import config
+from src.binomial import crr_option_pricer
+
 SIGMA_LO, SIGMA_HI = 1e-3, 5.0
 
 
 # --------------------------------------------------------------------------
-# Stand-in CRR pricer
+# Stand-in CRR pricer (legacy; see module docstring)
 # --------------------------------------------------------------------------
 def crr_price(S, K, T, r, q, sigma, option_type="put", steps=200,
               american=True):
@@ -75,8 +81,9 @@ def crr_price_delta(S, K, T, r, q, sigma, option_type="put", steps=200,
 # --------------------------------------------------------------------------
 # Inversion
 # --------------------------------------------------------------------------
-def implied_vol(price, S, K, T, r, q, option_type="put", steps=200,
-                pricer=crr_price, tol=1e-6) -> float:
+def implied_vol(price, S, K, T, r, q, option_type="put",
+                steps=config.DEFAULT_STEPS, pricer=crr_option_pricer,
+                tol=1e-6) -> float:
     """Implied vol of one American option. Returns NaN if no sigma in
     [SIGMA_LO, SIGMA_HI] reproduces the price (e.g. price below intrinsic
     value, or a stale quote)."""
@@ -98,8 +105,9 @@ def implied_vol(price, S, K, T, r, q, option_type="put", steps=200,
 
 
 def implied_vol_chain(chain: pd.DataFrame, spot: float, q: float,
-                      rate_fn, steps: int = 200, price_col: str = "mid",
-                      pricer=crr_price, verbose: bool = True) -> pd.DataFrame:
+                      rate_fn, steps: int = config.DEFAULT_STEPS,
+                      price_col: str = "mid", pricer=crr_option_pricer,
+                      verbose: bool = True) -> pd.DataFrame:
     """Add an 'iv' column (and 'r') to a cleaned chain.
 
     chain:   output of calibration.clean_chain (needs strike, T,
