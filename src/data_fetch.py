@@ -1,5 +1,5 @@
 """
-Data download for the FE 620 project (owner: Cal).
+Data download
 
 Pulls everything the pricer needs from free public sources:
     - SPY daily prices          (Yahoo Finance via yfinance)
