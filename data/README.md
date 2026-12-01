@@ -1,4 +1,4 @@
-# Data dictionary (owner: Cal)
+# Data dictionary 
 
 All files are created by `src/data_fetch.py` and `src/snapshot_chain.py`.
 Refresh everything (and save today's option chain) from the project root,
