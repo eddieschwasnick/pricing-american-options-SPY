@@ -6,11 +6,15 @@ is worth the larger of its exercise value and its discounted expected value from
 import numpy as np
 from src import config
 
-def crr_option_pricer(S, K, T, r, q, sigma, option_type, steps=config.DEFAULT_STEPS, american=True):
+def crr_option_pricer(S, K, T, r, q, sigma, option_type, steps=config.DEFAULT_STEPS, american=True, return_layers=False):
     option_type = option_type.lower()
     # Check for valid option_type
     if option_type not in ["call", "put"]:
         raise ValueError(f"Please write 'call' or 'put'. There is a possible typo. Got '{option_type}'")
+
+    # Edge cases for when keeping return layers in Greek computation
+    if steps <= 2 and return_layers==True:
+        raise ValueError(f"Step count when returning layers must be at least 3. Got '{steps}'")
 
     # Define constants
     dt = T / steps
@@ -53,4 +57,13 @@ def crr_option_pricer(S, K, T, r, q, sigma, option_type, steps=config.DEFAULT_ST
             )
             V = np.maximum(V, exercise)
 
+        if return_layers:
+            if step == 2:
+                layer_2 = V.copy()
+            elif step == 1:
+                layer_1 = V.copy()
+
+    if return_layers:
+        return_dict = {"price":float(V[0]),"layer_1": layer_1,"layer_2": layer_2}
+        return return_dict
     return float(V[0])
