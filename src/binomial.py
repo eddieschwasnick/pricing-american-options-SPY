@@ -12,7 +12,7 @@ def crr_option_pricer(S, K, T, r, q, sigma, option_type, steps=config.DEFAULT_ST
     if option_type not in ["call", "put"]:
         raise ValueError(f"Please write 'call' or 'put'. There is a possible typo. Got '{option_type}'")
 
-    # Edge cases for when keeping return layers in Greek computation
+    # Edge cases for when keeping return layers in Greek
     if steps <= 2 and return_layers==True:
         raise ValueError(f"Step count when returning layers must be at least 3. Got '{steps}'")
 

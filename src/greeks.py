@@ -18,6 +18,7 @@ import numpy as np
 from scipy.stats import norm
 
 from src import config
+from src.binomial import crr_option_pricer
 
 
 # --------------------------------------------------------------------------
@@ -29,31 +30,42 @@ def crr_greeks(S, K, T, r, q, sigma, option_type, steps=config.DEFAULT_STEPS, am
 
     Returns a dict: {"price": ..., "delta": ..., "gamma": ..., "theta": ...}
     """
-    # TODO: validate option_type the same way as binomial.py
+    # call crr_option_pricer with return_layers=True (it already validates
+    # option_type and steps) and pull out price, layer_1 and layer_2
+    price_and_layers = crr_option_pricer(S, K, T, r, q, sigma, option_type, steps, american, return_layers=True)
+    price = price_and_layers["price"]
+    layer_1 = price_and_layers["layer_1"]
+    layer_2 = price_and_layers["layer_2"]
 
-    # TODO: build the same tree as crr_option_pricer (dt, u, d, discount, p_u, p_d)
-    #   Note: you need the option values at step 2 (3 nodes) and step 1 (2 nodes),
-    #   which crr_option_pricer throws away. Either
-    #     (a) copy the backward pass here and save V when step == 2 and step == 1, or
-    #     (b) add an option to binomial.py that returns those layers too
-    #   (b) keeps one tree in the project; (a) is simpler to start with.
+    # compute dt, u, d
+    # (same formulas as binomial.py). Layers use the same ordering as binomial.py:
+    # index 0 = all down-moves, last index = all up-moves
+    dt = T / steps
+    u = np.exp(sigma * np.sqrt(dt))
+    d = 1.0 / u
 
-    # TODO: delta  - from the two nodes at step 1 (values and stock prices)
+    # delta  - from the two nodes at step 1 (values and stock prices)
+    delta = (layer_1[1] - layer_1[0]) / (S * u - S * d)
 
-    # TODO: gamma  - from the three nodes at step 2: the change in delta between
-    #                the upper pair and the lower pair, per change in S
+    # gamma  - from the three nodes at step 2: the change in delta between
+    # the upper pair and the lower pair, per change in S
+    delta_u = (layer_2[2] - layer_2[1]) / ((S * u**2)-S)
+    delta_d = (layer_2[1] - layer_2[0]) / (S - (S * d**2))
+    gamma = (delta_u - delta_d) / (0.5 * ((S * u**2)-(S * d**2)))
 
-    # TODO: theta  - compare the middle node at step 2 (same stock price as today)
-    #                with today's value; how much time separates them?
+    # theta  - compare the middle node at step 2 (same stock price as today)
+    #  with today's value; how much time separates them?
+    theta = (layer_2[1] - price) / (2 * dt)
 
-    # TODO: return the dict
-    raise NotImplementedError
+    greek_dict = {"price":float(price),"delta":float(delta),"gamma":float(gamma),"theta":float(theta)}
+
+    return greek_dict
 
 
 def crr_delta(S, K, T, r, q, sigma, option_type, steps=config.DEFAULT_STEPS, american=True):
     """Delta only, for the hedging code (calls crr_greeks)."""
-    # TODO: one line using crr_greeks
-    raise NotImplementedError
+    delta = (crr_greeks(S, K, T, r, q, sigma, option_type, steps, american))["delta"]
+    return delta
 
 
 # --------------------------------------------------------------------------
@@ -66,12 +78,31 @@ def bs_greeks(S, K, T, r, q, sigma, option_type):
 
     Returns a dict: {"delta": ..., "gamma": ..., "theta": ...}
     """
-    # TODO: validate option_type
-    # TODO: d1, d2 (same as blackscholes.py)
-    # TODO: delta - differs for call and put; remember the e^(-qT) factor
-    # TODO: gamma - same for call and put
-    # TODO: theta - differs for call and put; three terms with q (Hull ch. 19)
-    raise NotImplementedError
+    option_type = option_type.lower()
+    # Check for valid option_type
+    if option_type not in ["call", "put"]:
+        raise ValueError(f"Please write 'call' or 'put'. There is a possible typo. Got '{option_type}'")
+
+    # d1, d2 (same as blackscholes.py)
+    d1 = (np.log(S / K) + ((r - q + (sigma**2 / 2)) * T)) / (sigma * np.sqrt(T))
+    d2 = d1 - sigma * np.sqrt(T)
+
+    # gamma - same for call and put
+    gamma = np.exp(-q * T) * norm.pdf(d1) / (S * sigma * np.sqrt(T))
+
+    # theta - first term (time decay of the volatility value) is shared by call and put
+    decay = -S * np.exp(-q * T) * norm.pdf(d1) * sigma / (2 * np.sqrt(T))
+
+    if option_type == "call":
+        delta = np.exp(-q * T) * norm.cdf(d1)
+        theta = decay + q * S * np.exp(-q * T) * norm.cdf(d1) - r * K * np.exp(-r * T) * norm.cdf(d2)
+    elif option_type == "put":
+        delta = np.exp(-q * T) * (norm.cdf(d1) - 1)
+        theta = decay - q * S * np.exp(-q * T) * norm.cdf(-d1) + r * K * np.exp(-r * T) * norm.cdf(-d2)
+
+    greek_dict = {"delta":float(delta),"gamma":float(gamma),"theta":float(theta)}
+
+    return greek_dict
 
 
 # --------------------------------------------------------------------------
@@ -79,7 +110,21 @@ def bs_greeks(S, K, T, r, q, sigma, option_type):
 # --------------------------------------------------------------------------
 if __name__ == "__main__":
     P = config.TEST_PARAMS
-    # TODO: for call and put, print tree European Greeks next to Black-Scholes Greeks
-    #   expected: they agree closely at DEFAULT_STEPS
-    # TODO: print tree American Greeks for the put, and compare to European
-    pass
+
+    # Tree European Greeks next to Black-Scholes Greeks (should agree closely at DEFAULT_STEPS)
+    for option_type in ["call", "put"]:
+        tree = crr_greeks(**P, option_type=option_type, american=False)
+        bs = bs_greeks(**P, option_type=option_type)
+        print(f"\nEuropean {option_type} ({config.DEFAULT_STEPS} steps)")
+        print(f"{'':6} {'tree':>10} {'BS':>10} {'diff':>10}")
+        for greek in ["delta", "gamma", "theta"]:
+            print(f"{greek:6} {tree[greek]:10.4f} {bs[greek]:10.4f} {tree[greek] - bs[greek]:10.2e}")
+
+    # Tree American Greeks for the put compared to European
+    amer = crr_greeks(**P, option_type="put", american=True)
+    euro = crr_greeks(**P, option_type="put", american=False)
+    print(f"\nPut: American vs European tree ({config.DEFAULT_STEPS} steps)")
+    print(f"{'':6} {'amer':>10} {'euro':>10} {'diff':>10}")
+    for greek in ["price", "delta", "gamma", "theta"]:
+        print(f"{greek:6} {amer[greek]:10.4f} {euro[greek]:10.4f} {amer[greek] - euro[greek]:10.4f}")
+    print(f"theta per calendar day (amer put): {amer['theta'] / 365:.4f}")
