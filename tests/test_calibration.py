@@ -238,7 +238,6 @@ def test_price_chain_with_own_iv_reproduces_mid():
                           lambda row: sig[row.strike], steps=150)
     assert out["abs_error"].max() < 1e-9 and out["in_spread"].all()
 
-
 # ---------------------------------------------------------------- hedging
 def _fake_world(seed=3, n=120, sigma=0.2):
     """GBM spot path, no dividends, flat 4% rate, option quotes = tree prices

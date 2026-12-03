@@ -70,19 +70,46 @@ def _price_chain(quotes: pd.DataFrame, inputs: dict, curve: pd.DataFrame) -> pd.
         [in_money, low_strike | high_strike], ["ITM", "OTM"], default="ATM"
     )
 
-    contracts = list(priced[["strike", "T", "r", "option_type"]].itertuples(index=False, name=None))
+    # One historical vol for every contract, rates from the Treasury curve
+    rate_fn = lambda T: calibration.rate_for_maturity(T, curve)
+    sigma_fn = lambda row: inputs["volatility"]
     for model, american in (("american", True), ("european", False)):
-        priced[f"{model}_price"] = [
-            crr_option_pricer(
-                inputs["spot"], strike, maturity, rate, inputs["dividend_yield"],
-                inputs["volatility"], option_type, steps=inputs["steps"], american=american,
-            )
-            for strike, maturity, rate, option_type in contracts
-        ]
-        priced[f"{model}_signed_error"] = priced[f"{model}_price"] - priced["mid"]
-        priced[f"{model}_absolute_error"] = priced[f"{model}_signed_error"].abs()
-        priced[f"{model}_inside_bid_ask"] = priced[f"{model}_price"].between(priced["bid"], priced["ask"])
+        model_priced = price_chain(
+            quotes, inputs["spot"], inputs["dividend_yield"], rate_fn, sigma_fn,
+            steps=inputs["steps"], american=american,
+        )
+        priced[f"{model}_price"] = model_priced["model_price"]
+        priced[f"{model}_signed_error"] = model_priced["signed_error"]
+        priced[f"{model}_absolute_error"] = model_priced["abs_error"]
+        priced[f"{model}_inside_bid_ask"] = model_priced["in_spread"]
     priced["early_exercise_premium"] = priced["american_price"] - priced["european_price"]
+    return priced
+
+
+def price_chain(chain: pd.DataFrame, S: float, q: float, rate_fn, sigma_fn,
+                steps: int = config.DEFAULT_STEPS, american: bool = True) -> pd.DataFrame:
+    """Price every row of a chain with the CRR tree and compare it with the quotes.
+
+    chain:    needs strike, T, option_type, mid, bid, ask
+    rate_fn:  function T -> continuous risk-free rate
+    sigma_fn: function row -> volatility for that option, e.g.
+              lambda row: sigma_hist          (one vol for every contract)
+              lambda row: row.iv              (each option's own implied vol)
+    Adds columns r, q, sigma, model_price, signed_error, abs_error, in_spread.
+    """
+    priced = chain.copy()
+    priced["r"] = rate_fn(priced["T"].to_numpy())
+    priced["q"] = q
+    priced["sigma"] = [sigma_fn(row) for row in priced.itertuples(index=False)]
+
+    contracts = list(priced[["strike", "T", "r", "sigma", "option_type"]].itertuples(index=False, name=None))
+    priced["model_price"] = [
+        crr_option_pricer(S, strike, maturity, rate, q, sigma, option_type, steps=steps, american=american)
+        for strike, maturity, rate, sigma, option_type in contracts
+    ]
+    priced["signed_error"] = priced["model_price"] - priced["mid"]
+    priced["abs_error"] = priced["signed_error"].abs()
+    priced["in_spread"] = priced["model_price"].between(priced["bid"], priced["ask"])
     return priced
 
 
