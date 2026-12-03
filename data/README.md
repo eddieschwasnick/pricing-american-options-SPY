@@ -1,4 +1,4 @@
-# Data dictionary 
+# Data dictionary (owner: Cal)
 
 All files are created by `src/data_fetch.py` and `src/snapshot_chain.py`.
 Refresh everything (and save today's option chain) from the project root,
@@ -66,11 +66,16 @@ days. Columns from Yahoo plus four added by us.
 | **snapshot_time** | UTC timestamp of the download |
 
 ## `bloomberg/option_history.csv`
-Daily bid/ask for 28 SPY options pulled from a Bloomberg Terminal (HP export,
-Hanlon Lab, Nov 30 2026): expiries Dec 18 2026 and Jan 15 2027, strikes
-700-760 in $10 steps, calls and puts, Dec 1 2025 - Nov 30 2026 (251 days).
-Built from `bloomberg/raw/SPY_options_bloomberg_2026-11-30.xlsx` by
-`python -m src.bloomberg_import <xlsx>`.
+Daily bid/ask for SPY options pulled from a Bloomberg Terminal (HP export,
+Hanlon Lab), all pulls combined into one table:
+
+| pull | expiries | strikes | dates |
+|---|---|---|---|
+| Nov 30 2026 | Dec 18 2026, Jan 15 2027 | 700-760 | Dec 1 2025 - Nov 30 2026 |
+| Dec 2 2026 | Oct 16 2026 (720-780), Nov 20 2026 (730-790) | see left | May 12 2026 - expiry |
+
+Raw workbooks are in `bloomberg/raw/`. Rebuild the CSV with
+`python -m src.bloomberg_import data/bloomberg/raw/*.xlsx`.
 
 | column | meaning |
 |---|---|

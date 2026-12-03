@@ -1,5 +1,5 @@
 """
-Convert the Bloomberg HP-export workbook into project CSVs
+Convert the Bloomberg HP-export workbook into project CSVs (owner: Cal).
 
 The workbook (pulled at the Hanlon Lab, Nov 30 2026) has one tab per option
 contract, each laid out by Bloomberg's HP export:
@@ -10,7 +10,11 @@ contract, each laid out by Bloomberg's HP export:
 plus a 'SPY prices' tab (Date | PX_LAST, no header).
 
 Usage (from the project root):
-    python -m src.bloomberg_import path/to/SPY_options.xlsx
+    python -m src.bloomberg_import path/to/SPY_options.xlsx [more.xlsx ...]
+
+Several workbooks can be given at once (e.g. separate pulls for different
+expiries); they are combined into one table. If the same contract and date
+appear in more than one file, the later file wins.
 
 Writes:
     data/bloomberg/option_history.csv   one row per contract per day
@@ -46,6 +50,16 @@ def parse_ticker(ticker: str) -> dict:
             "strike": float(k)}
 
 
+def _to_date(col: pd.Series) -> pd.Series:
+    """Excel dates may arrive as real dates or as Excel serial numbers
+    (e.g. 46311 = 2026-10-16) when the date format was lost."""
+    num = pd.to_numeric(col, errors="coerce")
+    is_serial = num.notna() & num.between(20000, 80000)
+    out = pd.to_datetime(col.where(~is_serial), errors="coerce")
+    out[is_serial] = pd.to_datetime(num[is_serial], unit="D", origin="1899-12-30")
+    return out.dt.date.astype(str)
+
+
 def read_option_sheet(xls: pd.ExcelFile, sheet: str) -> pd.DataFrame:
     raw = pd.read_excel(xls, sheet, header=None)
     info = parse_ticker(raw.iloc[0, 1])
@@ -55,7 +69,7 @@ def read_option_sheet(xls: pd.ExcelFile, sheet: str) -> pd.DataFrame:
     body = body.rename(columns={"DATE": "date", "PX_ASK": "ask", "PX_BID": "bid",
                                 "PX_LAST": "last", "IVOL_MID": "bbg_ivol_mid"})
     body = body.dropna(subset=["date"])
-    body["date"] = pd.to_datetime(body["date"]).dt.date.astype(str)
+    body["date"] = _to_date(body["date"])
     for c in ("ask", "bid", "last", "bbg_ivol_mid"):
         if c in body:
             body[c] = pd.to_numeric(body[c], errors="coerce")
@@ -71,7 +85,7 @@ def convert(xlsx_path: str | Path, save: bool = True):
         if s.strip().lower().startswith("spy price"):
             spy = pd.read_excel(xls, s, header=None).iloc[:, :2]
             spy.columns = ["Date", "PX_LAST"]
-            spy["Date"] = pd.to_datetime(spy["Date"]).dt.date.astype(str)
+            spy["Date"] = _to_date(spy["Date"])
             continue
         frames.append(read_option_sheet(xls, s))
 
@@ -95,10 +109,32 @@ def load_option_history() -> pd.DataFrame:
     return pd.read_csv(OPTION_HISTORY_CSV, parse_dates=["date"])
 
 
+def convert_many(paths, save: bool = True):
+    """convert() each workbook and stack the results into one table."""
+    opts, spys = [], []
+    for p in paths:
+        o, s = convert(p, save=False)
+        opts.append(o)
+        if s is not None:
+            spys.append(s)
+    opt = (pd.concat(opts, ignore_index=True)
+           .drop_duplicates(subset=["ticker", "date"], keep="last")
+           .sort_values(["expiry", "option_type", "strike", "date"])
+           .reset_index(drop=True))
+    spy = (pd.concat(spys).drop_duplicates("Date", keep="last")
+           .sort_values("Date").reset_index(drop=True) if spys else None)
+    if save:
+        BBG_DIR.mkdir(parents=True, exist_ok=True)
+        opt.to_csv(OPTION_HISTORY_CSV, index=False)
+        if spy is not None:
+            spy.to_csv(SPY_PX_CSV, index=False)
+    return opt, spy
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2:
         sys.exit(__doc__)
-    o, s = convert(sys.argv[1])
+    o, s = convert_many(sys.argv[1:])
     print(f"{o['ticker'].nunique()} contracts, {len(o)} rows, "
           f"{o['date'].min()} to {o['date'].max()} -> {OPTION_HISTORY_CSV}")
     if s is not None:
