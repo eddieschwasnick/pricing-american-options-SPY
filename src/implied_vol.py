@@ -19,9 +19,9 @@ The default is the project's tree, `binomial.crr_option_pricer`, with
 `config.DEFAULT_STEPS` steps, so the whole project uses one tree.
 
 `crr_price` / `crr_price_delta` below are the original stand-in tree. They
-give the same prices as `crr_option_pricer` (checked to ~1e-12) and are
-kept only because the hedging code reads delta from `crr_price_delta`
-until `greeks.py` provides it.
+give the same prices as `crr_option_pricer` (checked to ~1e-12). Hedging
+now reads delta from `greeks.crr_delta`; these are kept only because
+tests/test_calibration.py still checks them.
 """
 from __future__ import annotations
 

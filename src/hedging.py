@@ -36,6 +36,7 @@ import pandas as pd
 from src import calibration as cal
 from src import config
 from src import implied_vol as ivm
+from src.greeks import crr_delta
 
 CONTRACT_MULTIPLIER = 100
 
@@ -134,8 +135,7 @@ def hedge_contract(quotes: pd.DataFrame, state: MarketState, start=None,
             else:
                 raise ValueError("sigma_mode must be 'implied' or 'historical'")
             last_sigma = sigma
-            new_delta = ivm.crr_price_delta(S, K, T, r, q, sigma, kind,
-                                            steps)[1]
+            new_delta = crr_delta(S, K, T, r, q, sigma, kind, steps)
             delta = new_delta if (i % rebalance_every == 0) else shares
 
         # ---- carry the book forward from the previous date
